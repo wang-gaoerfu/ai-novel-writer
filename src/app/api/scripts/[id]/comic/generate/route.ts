@@ -18,7 +18,7 @@ export async function POST(
   }
 
   const body = await request.json();
-  const { sceneIds, width = 768, height = 480 } = body;
+  const { sceneIds, width = 640, height = 360 } = body;
 
   const project = await prisma.scriptProject.findFirst({
     where: { id, userId: session.user.id },

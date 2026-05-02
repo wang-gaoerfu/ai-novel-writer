@@ -40,8 +40,8 @@ export async function POST(
     }
 
     const imageResult = await generateImage(prompt, {
-      width: 768,
-      height: 480,
+      width: 640,
+      height: 360,
       quality: 0,
     });
 
