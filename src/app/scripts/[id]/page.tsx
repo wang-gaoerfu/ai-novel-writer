@@ -29,6 +29,7 @@ import {
   Loader2,
   Eye,
   Clock,
+  Image as ImageIcon,
 } from "lucide-react"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { cn } from "@/lib/utils"
@@ -404,6 +405,10 @@ export default function ScriptProjectDetailPage() {
               <Button onClick={() => handleStartGeneration('all')} disabled={project.status === "generating"}>
                 <PlayCircle className="h-4 w-4 mr-2" />
                 {project.status === "generating" ? "生成中..." : "开始生成"}
+              </Button>
+              <Button variant="outline" onClick={() => router.push(`/scripts/${project.id}/comic`)}>
+                <ImageIcon className="h-4 w-4 mr-2" />
+                生成漫画
               </Button>
               <Button variant="outline" onClick={handleExport}>
                 <Download className="h-4 w-4 mr-2" />
