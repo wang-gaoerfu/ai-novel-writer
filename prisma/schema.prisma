@@ -252,6 +252,9 @@ model ScriptProject {
   totalScenes         Int       @default(0)
   lastExportAt        DateTime?
   exportCount         Int       @default(0)
+  // ===== 漫画生成 =====
+  comicCoverPath      String?
+  comicStatus         String?   @default("none")
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -341,6 +344,12 @@ model ScriptScene {
   order               Int
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
+
+  // ===== 漫画生成 =====
+  comicImagePrompt    String?   @db.Text
+  comicImagePath      String?
+  comicCaption        String?   @db.Text
+  comicStatus         String?   @default("pending")
 
   scriptProject       ScriptProject  @relation(fields: [scriptProjectId], references: [id], onDelete: Cascade)
   source              ScriptSource?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
