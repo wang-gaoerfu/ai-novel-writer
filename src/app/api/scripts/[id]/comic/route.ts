@@ -39,13 +39,14 @@ export async function GET(
   }));
 
   // Group stats by chapter, preserving scene order
-  const chapterMap = new Map<string | null, { total: number; completed: number; failed: number }>();
+  const chapterMap = new Map<string | null, { total: number; completed: number; failed: number; generating: number }>();
   for (const scene of project.scenes) {
     const key = scene.source?.chapterTitle || null;
-    const current = chapterMap.get(key) || { total: 0, completed: 0, failed: 0 };
+    const current = chapterMap.get(key) || { total: 0, completed: 0, failed: 0, generating: 0 };
     current.total++;
     if (scene.comicStatus === 'completed') current.completed++;
     if (scene.comicStatus === 'failed') current.failed++;
+    if (scene.comicStatus === 'prompting' || scene.comicStatus === 'generating') current.generating++;
     chapterMap.set(key, current);
   }
 
@@ -68,6 +69,8 @@ export async function GET(
     let status: 'none' | 'generating' | 'completed' | 'partial';
     if (stats.completed === stats.total) {
       status = 'completed';
+    } else if (stats.generating > 0) {
+      status = 'generating';
     } else if (stats.completed > 0) {
       status = 'partial';
     } else {
