@@ -15,15 +15,9 @@ export async function GET(
 
   const project = await prisma.scriptProject.findFirst({
     where: { id, userId: session.user.id },
-    select: {
-      id: true,
-      title: true,
-      comicStatus: true,
-      comicCoverPath: true,
+    include: {
       scenes: {
-        include: {
-          source: { select: { chapterTitle: true } },
-        },
+        include: { source: { select: { chapterTitle: true } } },
         orderBy: { order: 'asc' },
       },
     },
@@ -38,22 +32,66 @@ export async function GET(
     sceneNumber: scene.sceneNumber,
     title: scene.title,
     chapterTitle: scene.source?.chapterTitle || null,
-    imagePath: scene.comicImagePath
-      ? `/api/files/${scene.comicImagePath}`
-      : null,
+    imagePath: scene.comicImagePath ? `/api/files/${scene.comicImagePath}` : null,
     imagePrompt: scene.comicImagePrompt,
     caption: scene.comicCaption,
     status: scene.comicStatus || 'pending',
   }));
 
-  const completedCount = panels.filter((p) => p.status === 'completed').length;
+  // Group stats by chapter, preserving scene order
+  const chapterMap = new Map<string | null, { total: number; completed: number; failed: number }>();
+  for (const scene of project.scenes) {
+    const key = scene.source?.chapterTitle || null;
+    const current = chapterMap.get(key) || { total: 0, completed: 0, failed: 0 };
+    current.total++;
+    if (scene.comicStatus === 'completed') current.completed++;
+    if (scene.comicStatus === 'failed') current.failed++;
+    chapterMap.set(key, current);
+  }
+
+  const seenChapters = new Set<string | null>();
+  const chapters: Array<{
+    chapterTitle: string | null;
+    displayName: string;
+    totalScenes: number;
+    completedScenes: number;
+    failedScenes: number;
+    status: 'none' | 'generating' | 'completed' | 'partial';
+  }> = [];
+
+  for (const scene of project.scenes) {
+    const key = scene.source?.chapterTitle || null;
+    if (seenChapters.has(key)) continue;
+    seenChapters.add(key);
+
+    const stats = chapterMap.get(key)!;
+    let status: 'none' | 'generating' | 'completed' | 'partial';
+    if (stats.completed === stats.total) {
+      status = 'completed';
+    } else if (stats.completed > 0) {
+      status = 'partial';
+    } else {
+      status = 'none';
+    }
+
+    chapters.push({
+      chapterTitle: key,
+      displayName: key || '独立场景',
+      totalScenes: stats.total,
+      completedScenes: stats.completed,
+      failedScenes: stats.failed,
+      status,
+    });
+  }
+
+  const totalCompleted = panels.filter((p) => p.status === 'completed').length;
 
   return NextResponse.json({
     projectId: project.id,
     title: project.title,
-    comicStatus: project.comicStatus || 'none',
-    totalScenes: panels.length,
-    completedScenes: completedCount,
+    chapters,
     panels,
+    totalScenes: panels.length,
+    completedScenes: totalCompleted,
   });
 }
