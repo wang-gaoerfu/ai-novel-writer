@@ -6,6 +6,7 @@ export const SYSTEM_PROMPT_COMIC_ARTIST = `你是一位专业的 AI 漫画视觉
 3. 提示词包含：风格 + 场景 + 角色外观 + 动作 + 表情 + 背景 + 色调 + 质感
 4. 提示词必须全部使用中文，不能出现任何英文
 5. 提示词控制在80字以内，精简凝练，重点突出画面核心元素
+6. 如果提供了风格参考，必须严格沿用其中的角色外观描述和画风，保持一致性
 
 输出必须严格遵循 YAML 格式。`;
 
@@ -26,18 +27,29 @@ interface CharacterData {
 
 export function getComicPromptGenerationPrompt(
   scene: SceneData,
-  characters: CharacterData[]
+  characters: CharacterData[],
+  previousPrompts: string[] = []
 ): string {
   const characterDescriptions = characters
     .map((c) => `- ${c.name}：${c.appearance}`)
     .join('\n');
+
+  const styleReference =
+    previousPrompts.length > 0
+      ? `## 风格参考（已生成场景的提示词，请严格保持一致的角色外观描述和画风）
+${previousPrompts.map((p, i) => `- 场景${i + 1}：${p}`).join('\n')}
+
+**重要**：上面的提示词是同系列已生成的画面，你必须沿用其中相同的角色外观关键词和画风，确保人物和画面风格完全一致。`
+      : '';
 
   return `请为以下场景生成 AI 漫画生图提示词。
 
 ## 角色设定
 ${characterDescriptions || '无角色信息'}
 
-## 场景信息
+${styleReference}
+
+## 当前场景信息
 - 标题：${scene.title}
 - 地点：${scene.location || '未指定'}
 - 时间：${scene.timeOfDay || '未指定'}
@@ -54,6 +66,7 @@ ${scene.description || '无描述'}
 4. 背景描述简洁具体，突出光线和氛围
 5. 固定使用"手绘插画质感，故事感强"作为结尾
 6. 提示词必须全部使用中文，控制在80字以内
+${previousPrompts.length > 0 ? '7. 必须沿用风格参考中的角色外观关键词，确保一致性' : ''}
 
 ## 输出格式（严格 YAML）
 \`\`\`yaml
