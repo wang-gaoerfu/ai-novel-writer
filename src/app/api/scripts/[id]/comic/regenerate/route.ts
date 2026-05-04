@@ -52,7 +52,7 @@ export async function POST(
     const chapterTitle = scene.source?.chapterTitle || null;
     const relativePath = await downloadAndSaveComicImage(
       imageResult.images[0],
-      (await prisma.scriptProject.findUnique({ where: { id } }))!.title,
+      id,
       chapterTitle,
       scene.sceneNumber
     );
@@ -68,7 +68,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      imagePath: `/api/files/${relativePath}`,
+      imagePath: `/${relativePath}`,
       imagePrompt: prompt,
     });
   } catch (err) {

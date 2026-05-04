@@ -17,7 +17,25 @@ export async function GET(
     where: { id, userId: session.user.id },
     include: {
       scenes: {
-        include: { source: { select: { chapterTitle: true } } },
+        include: {
+          source: { select: { chapterTitle: true } },
+          shots: {
+            orderBy: { order: 'asc' },
+            select: {
+              id: true,
+              shotNumber: true,
+              shotType: true,
+              angle: true,
+              visual: true,
+              audio: true,
+              duration: true,
+              status: true,
+              imagePrompt: true,
+              generatedImageUrl: true,
+              order: true,
+            },
+          },
+        },
         orderBy: { order: 'asc' },
       },
     },
@@ -27,74 +45,79 @@ export async function GET(
     return NextResponse.json({ error: '项目不存在' }, { status: 404 });
   }
 
-  const panels = project.scenes.map((scene) => ({
-    sceneId: scene.id,
-    sceneNumber: scene.sceneNumber,
-    title: scene.title,
-    chapterTitle: scene.source?.chapterTitle || null,
-    imagePath: scene.comicImagePath ? `/api/files/${scene.comicImagePath}` : null,
-    imagePrompt: scene.comicImagePrompt,
-    caption: scene.comicCaption,
-    status: scene.comicStatus || 'pending',
-  }));
-
-  // Group stats by chapter, preserving scene order
-  const chapterMap = new Map<string | null, { total: number; completed: number; failed: number; generating: number }>();
-  for (const scene of project.scenes) {
-    const key = scene.source?.chapterTitle || null;
-    const current = chapterMap.get(key) || { total: 0, completed: 0, failed: 0, generating: 0 };
-    current.total++;
-    if (scene.comicStatus === 'completed') current.completed++;
-    if (scene.comicStatus === 'failed') current.failed++;
-    if (scene.comicStatus === 'prompting' || scene.comicStatus === 'generating') current.generating++;
-    chapterMap.set(key, current);
-  }
-
-  const seenChapters = new Set<string | null>();
-  const chapters: Array<{
-    chapterTitle: string | null;
-    displayName: string;
-    totalScenes: number;
-    completedScenes: number;
-    failedScenes: number;
-    status: 'none' | 'generating' | 'completed' | 'partial';
-  }> = [];
+  // Group scenes by chapter
+  const chapterMap = new Map<string, {
+    chapterTitle: string;
+    scenes: Array<{
+      id: string;
+      sceneNumber: number;
+      title: string;
+      location: string | null;
+      timeOfDay: string | null;
+      mood: string | null;
+      description: string | null;
+      comicStatus: string;
+      comicImagePath: string | null;
+      comicImagePrompt: string | null;
+      comicCaption: string | null;
+      shots: Array<{
+        id: string;
+        shotNumber: string;
+        shotType: string;
+        angle: string | null;
+        visual: any;
+        audio: any;
+        duration: number;
+        status: string;
+        imagePrompt: string | null;
+        generatedImageUrl: string | null;
+        order: number;
+      }>;
+    }>;
+  }>();
 
   for (const scene of project.scenes) {
-    const key = scene.source?.chapterTitle || null;
-    if (seenChapters.has(key)) continue;
-    seenChapters.add(key);
-
-    const stats = chapterMap.get(key)!;
-    let status: 'none' | 'generating' | 'completed' | 'partial';
-    if (stats.completed === stats.total) {
-      status = 'completed';
-    } else if (stats.generating > 0) {
-      status = 'generating';
-    } else if (stats.completed > 0) {
-      status = 'partial';
-    } else {
-      status = 'none';
+    const key = scene.source?.chapterTitle || '独立场景';
+    if (!chapterMap.has(key)) {
+      chapterMap.set(key, { chapterTitle: key, scenes: [] });
     }
-
-    chapters.push({
-      chapterTitle: key,
-      displayName: key || '独立场景',
-      totalScenes: stats.total,
-      completedScenes: stats.completed,
-      failedScenes: stats.failed,
-      status,
+    chapterMap.get(key)!.scenes.push({
+      id: scene.id,
+      sceneNumber: scene.sceneNumber,
+      title: scene.title,
+      location: scene.location,
+      timeOfDay: scene.timeOfDay,
+      mood: scene.mood,
+      description: scene.description,
+      comicStatus: scene.comicStatus || 'pending',
+      comicImagePath: scene.comicImagePath ? `/${scene.comicImagePath}` : null,
+      comicImagePrompt: scene.comicImagePrompt,
+      comicCaption: scene.comicCaption,
+      shots: scene.shots.map((shot) => ({
+        id: shot.id,
+        shotNumber: shot.shotNumber,
+        shotType: shot.shotType,
+        angle: shot.angle,
+        visual: shot.visual,
+        audio: shot.audio,
+        duration: shot.duration,
+        status: shot.status,
+        imagePrompt: shot.imagePrompt,
+        generatedImageUrl: shot.generatedImageUrl ? `/${shot.generatedImageUrl}` : null,
+        order: shot.order,
+      })),
     });
   }
 
-  const totalCompleted = panels.filter((p) => p.status === 'completed').length;
+  const chapters = Array.from(chapterMap.values());
+  const totalScenes = project.scenes.length;
+  const completedScenes = project.scenes.filter((s) => s.comicStatus === 'completed').length;
 
   return NextResponse.json({
     projectId: project.id,
     title: project.title,
     chapters,
-    panels,
-    totalScenes: panels.length,
-    completedScenes: totalCompleted,
+    totalScenes,
+    completedScenes,
   });
 }

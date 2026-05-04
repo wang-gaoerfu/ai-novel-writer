@@ -30,6 +30,10 @@ import {
   Eye,
   Clock,
   Image as ImageIcon,
+  CheckCircle2,
+  AlertCircle,
+  BookOpen,
+  ChevronRight,
 } from "lucide-react"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { cn } from "@/lib/utils"
@@ -64,6 +68,8 @@ interface ScriptScene {
   mood: string | null
   totalDuration: number
   order: number
+  comicStatus?: string | null
+  source?: { chapterTitle: string } | null
   _count?: {
     shots: number
   }
@@ -109,7 +115,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   draft: { label: "草稿", color: "bg-gray-100 text-gray-600" },
   preparing: { label: "准备中", color: "bg-yellow-100 text-yellow-700" },
   generating: { label: "生成中", color: "bg-blue-100 text-blue-700" },
-  paused: { label: "已暂停", color: "bg-orange-100 text-orange-700" },
+  paused: { label: "进行中", color: "bg-blue-100 text-blue-700" },
   completed: { label: "已完成", color: "bg-green-100 text-green-700" },
   error: { label: "错误", color: "bg-red-100 text-red-700" },
   retrying: { label: "重试中", color: "bg-purple-100 text-purple-700" },
@@ -289,6 +295,7 @@ export default function ScriptProjectDetailPage() {
   // Calculate totals from scenes
   const totalShots = project.scenes?.reduce((sum, scene) => sum + (scene._count?.shots || scene.shots?.length || 0), 0) || 0
   const totalDuration = project.scenes?.reduce((sum, scene) => sum + (scene.totalDuration || 0), 0) || 0
+  const comicCompletedScenes = project.scenes?.filter(s => s.comicStatus === 'completed').length || 0
 
   return (
     <div className="min-h-screen bg-background">
@@ -361,7 +368,7 @@ export default function ScriptProjectDetailPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">进度</span>
-                    <span>{project.progress}%</span>
+                    <span>{project.scenes?.filter(s => s.comicStatus === 'completed').length || 0}/{project.scenes?.length || 0} ({project.progress}%)</span>
                   </div>
                 </CardContent>
               </Card>
@@ -396,20 +403,157 @@ export default function ScriptProjectDetailPage() {
               </Card>
             </div>
 
-            {/* Actions */}
-            <div className="flex flex-wrap gap-4 mt-6">
-              <Button onClick={() => router.push(`/scripts/${project.id}/edit`)}>
-                <Edit className="h-4 w-4 mr-2" />
-                编辑内容
-              </Button>
-              <Button onClick={() => handleStartGeneration('all')} disabled={project.status === "generating"}>
-                <PlayCircle className="h-4 w-4 mr-2" />
-                {project.status === "generating" ? "生成中..." : "开始生成"}
-              </Button>
-              <Button variant="outline" onClick={() => router.push(`/scripts/${project.id}/comic`)}>
-                <ImageIcon className="h-4 w-4 mr-2" />
-                生成漫画
-              </Button>
+            {/* Workflow Steps */}
+            <div className="mt-6 p-4 bg-muted/30 rounded-xl border">
+              <h3 className="text-sm font-medium text-muted-foreground mb-3">工作流程</h3>
+              <div className="flex items-stretch gap-3">
+                {/* Step 1: 分析素材 */}
+                <div className={cn(
+                  "flex-1 p-4 rounded-lg border transition-colors",
+                  project.status === "generating"
+                    ? "border-blue-200 bg-blue-50/50"
+                    : (project.scenes?.length || 0) > 0
+                      ? "border-green-200 bg-green-50/50"
+                      : "border-border bg-background"
+                )}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className={cn(
+                      "flex items-center justify-center w-6 h-6 rounded-full text-xs font-medium",
+                      (project.scenes?.length || 0) > 0
+                        ? "bg-green-100 text-green-600"
+                        : "bg-primary/10 text-primary"
+                    )}>
+                      {(project.scenes?.length || 0) > 0 ? (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      ) : "1"}
+                    </div>
+                    <span className="font-medium text-sm">分析素材</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mb-3">
+                    AI 分析小说，提取角色和场景
+                  </p>
+                  <Button
+                    className="w-full"
+                    size="sm"
+                    onClick={() => handleStartGeneration('all')}
+                    disabled={project.status === "generating" || !project.sources || project.sources.length === 0}
+                  >
+                    {project.status === "generating" ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        分析中...
+                      </>
+                    ) : (project.scenes?.length || 0) > 0 ? (
+                      <>
+                        <PlayCircle className="h-4 w-4 mr-2" />
+                        重新分析
+                      </>
+                    ) : (
+                      <>
+                        <PlayCircle className="h-4 w-4 mr-2" />
+                        开始生成
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                {/* Arrow */}
+                <div className="flex items-center text-muted-foreground">
+                  <ChevronRight className="h-5 w-5" />
+                </div>
+
+                {/* Step 2: 创作分镜 */}
+                <div className={cn(
+                  "flex-1 p-4 rounded-lg border transition-colors",
+                  totalShots > 0
+                    ? "border-green-200 bg-green-50/50"
+                    : (project.scenes?.length || 0) > 0
+                      ? "border-blue-200 bg-blue-50/50"
+                      : "border-border bg-background opacity-60"
+                )}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className={cn(
+                      "flex items-center justify-center w-6 h-6 rounded-full text-xs font-medium",
+                      totalShots > 0
+                        ? "bg-green-100 text-green-600"
+                        : (project.scenes?.length || 0) > 0
+                          ? "bg-primary/10 text-primary"
+                          : "bg-muted text-muted-foreground"
+                    )}>
+                      {totalShots > 0 ? (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      ) : "2"}
+                    </div>
+                    <span className="font-medium text-sm">创作分镜</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mb-3">
+                    为每个场景生成镜头分镜
+                  </p>
+                  <Button
+                    className="w-full"
+                    size="sm"
+                    variant={(project.scenes?.length || 0) > 0 ? "default" : "outline"}
+                    onClick={() => router.push(`/scripts/${project.id}/edit`)}
+                    disabled={(project.scenes?.length || 0) === 0}
+                  >
+                    <Edit className="h-4 w-4 mr-2" />
+                    {totalShots > 0 ? "继续编辑" : "创作分镜"}
+                  </Button>
+                </div>
+
+                {/* Arrow */}
+                <div className="flex items-center text-muted-foreground">
+                  <ChevronRight className="h-5 w-5" />
+                </div>
+
+                {/* Step 3: 生成漫画 */}
+                <div className={cn(
+                  "flex-1 p-4 rounded-lg border transition-colors",
+                  totalShots > 0
+                    ? "border-blue-200 bg-blue-50/50"
+                    : "border-border bg-background opacity-60"
+                )}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className={cn(
+                      "flex items-center justify-center w-6 h-6 rounded-full text-xs font-medium",
+                      totalShots > 0
+                        ? "bg-primary/10 text-primary"
+                        : "bg-muted text-muted-foreground"
+                    )}>
+                      3
+                    </div>
+                    <span className="font-medium text-sm">生成漫画</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mb-3">
+                    为场景生成漫画图片
+                  </p>
+                  <Button
+                    className="w-full"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => router.push(`/scripts/${project.id}/comic`)}
+                    disabled={totalShots === 0}
+                  >
+                    <ImageIcon className="h-4 w-4 mr-2" />
+                    生成漫画
+                  </Button>
+                  {comicCompletedScenes > 0 && (
+                    <Button
+                      className="w-full mt-2"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => window.open(`/scripts/${project.id}/comic/reader`, '_blank')}
+                    >
+                      <BookOpen className="h-4 w-4 mr-2" />
+                      阅读漫画
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Other Actions */}
+            <div className="flex gap-4 mt-4">
               <Button variant="outline" onClick={handleExport}>
                 <Download className="h-4 w-4 mr-2" />
                 导出
@@ -572,6 +716,22 @@ export default function ScriptProjectDetailPage() {
                           </div>
                           <div className="flex items-center gap-3 shrink-0">
                             <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                              {scene.comicStatus === 'generating' ? (
+                                <span className="flex items-center gap-1 text-blue-500">
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                  生成中
+                                </span>
+                              ) : scene.comicStatus === 'completed' ? (
+                                <span className="flex items-center gap-1 text-green-500">
+                                  <CheckCircle2 className="h-4 w-4" />
+                                  已生成
+                                </span>
+                              ) : scene.comicStatus === 'failed' ? (
+                                <span className="flex items-center gap-1 text-red-500">
+                                  <AlertCircle className="h-4 w-4" />
+                                  失败
+                                </span>
+                              ) : null}
                               <span className="flex items-center gap-1 whitespace-nowrap min-w-[60px]">
                                 <Film className="h-4 w-4" />
                                 {scene._count?.shots || scene.shots?.length || 0} 镜头

@@ -155,7 +155,7 @@ export async function POST(
             const sceneChapterTitle = scene.source?.chapterTitle || null;
             const relativePath = await downloadAndSaveComicImage(
               imageResult.images[0],
-              project.title,
+              project.id,
               sceneChapterTitle,
               scene.sceneNumber
             );
@@ -176,7 +176,7 @@ export async function POST(
               sceneNumber: scene.sceneNumber,
               chapterTitle: chapterTitle,
               status: 'completed',
-              imagePath: `/api/files/${relativePath}`,
+              imagePath: `/${relativePath}`,
               imagePrompt: comicImagePrompt,
               caption: comicCaption,
             });

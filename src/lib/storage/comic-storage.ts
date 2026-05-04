@@ -2,12 +2,14 @@ import fs from 'fs/promises';
 import path from 'path';
 import axios from 'axios';
 
-const STORAGE_ROOT = process.env.COMIC_STORAGE_PATH || './data';
+const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
+const COMIC_DIR = 'comic';
 
 export function sanitizeDirName(name: string): string {
   return name
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
-    .replace(/\s+/g, '_')
+    .replace(/[　-〿＀-￯]/g, '_') // CJK punctuation & fullwidth chars
+    .replace(/[^\w\-.]/g, '_') // keep only ASCII word chars, dash, dot
     .replace(/_{2,}/g, '_')
     .replace(/^_|_$/g, '')
     .slice(0, 100)
@@ -15,20 +17,24 @@ export function sanitizeDirName(name: string): string {
 }
 
 export function getComicRoot(): string {
-  return path.resolve(STORAGE_ROOT, 'comic');
+  return path.resolve(PUBLIC_DIR, COMIC_DIR);
 }
 
 export function buildComicImagePath(
-  projectTitle: string,
+  projectId: string,
   chapterTitle: string | null | undefined,
-  sceneNumber: number
+  sceneNumber: number,
+  shotOrder?: number
 ): { absolute: string; relative: string } {
-  const projectDir = sanitizeDirName(projectTitle);
+  const projectDir = sanitizeDirName(projectId);
   const chapterDir = chapterTitle ? sanitizeDirName(chapterTitle) : 'standalone';
-  const filename = `scene_${String(sceneNumber).padStart(3, '0')}.jpg`;
+  const scenePart = `scene_${String(sceneNumber).padStart(3, '0')}`;
+  const filename = shotOrder != null
+    ? `${scenePart}_shot_${String(shotOrder).padStart(2, '0')}.jpg`
+    : `${scenePart}.jpg`;
 
-  const relative = path.join('comic', projectDir, chapterDir, filename);
-  const absolute = path.resolve(STORAGE_ROOT, relative);
+  const relative = ['comic', projectDir, chapterDir, filename].join('/');
+  const absolute = path.resolve(PUBLIC_DIR, relative.replaceAll('/', path.sep));
 
   return { absolute, relative };
 }
@@ -40,11 +46,12 @@ async function ensureDir(filePath: string): Promise<void> {
 
 export async function downloadAndSaveComicImage(
   imageUrl: string,
-  projectTitle: string,
+  projectId: string,
   chapterTitle: string | null | undefined,
-  sceneNumber: number
+  sceneNumber: number,
+  shotOrder?: number
 ): Promise<string> {
-  const { absolute, relative } = buildComicImagePath(projectTitle, chapterTitle, sceneNumber);
+  const { absolute, relative } = buildComicImagePath(projectId, chapterTitle, sceneNumber, shotOrder);
 
   await ensureDir(absolute);
 
@@ -62,7 +69,7 @@ export async function downloadAndSaveComicImage(
 }
 
 export async function deleteComicImage(relativePath: string): Promise<void> {
-  const absolute = path.resolve(STORAGE_ROOT, relativePath);
+  const absolute = path.resolve(PUBLIC_DIR, relativePath);
   try {
     await fs.unlink(absolute);
   } catch {
@@ -71,12 +78,12 @@ export async function deleteComicImage(relativePath: string): Promise<void> {
 }
 
 export function isPathSafe(requestedPath: string): boolean {
-  const root = path.resolve(STORAGE_ROOT, 'comic');
-  const resolved = path.resolve(STORAGE_ROOT, requestedPath);
+  const root = path.resolve(PUBLIC_DIR, COMIC_DIR);
+  const resolved = path.resolve(PUBLIC_DIR, requestedPath);
   return resolved.startsWith(root);
 }
 
 export function getSafeFilePath(requestedPath: string): string | null {
   if (!isPathSafe(requestedPath)) return null;
-  return path.resolve(STORAGE_ROOT, requestedPath);
+  return path.resolve(PUBLIC_DIR, requestedPath);
 }
