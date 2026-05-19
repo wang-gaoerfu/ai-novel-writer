@@ -5,7 +5,7 @@ const prisma = new PrismaClient()
 
 async function main() {
   const email = 'admin@localhost'
-  const password = 'admin123456'
+  const password = 'admin123'
   const hashedPassword = await bcrypt.hash(password, 10)
 
   try {

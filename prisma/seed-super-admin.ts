@@ -11,7 +11,7 @@ const prisma = new PrismaClient()
 
 async function main() {
   const email = 'admin@localhost'
-  const password = 'admin123456' // 默认密码， 生产环境请修改
+  const password = 'admin123' // 默认密码，生产环境请修改
   const hashedPassword = await bcrypt.hash(password, 10)
 
   try {
